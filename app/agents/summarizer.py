@@ -3,12 +3,21 @@ from ..services.llm_client import LLMClient
 from ..schemas.models import SearchResult, SummarizedSource
 from ..utils.html_cleaner import clean_html
 import requests
+import json
+import re
+
 
 class SummarizerAgent:
-    def __init__(self, llm: LLMClient):
-        self.llm = llm
+    def __init__(self, llm: LLMClient | None = None):
+        """
+        Allows user to pass a custom LLMClient, but defaults to your project's LLMClient.
+        """
+        self.llm = llm or LLMClient()
 
     def fetch_page_text(self, url: str) -> str:
+        """
+        Fetch the webpage and clean the HTML so the LLM receives readable content.
+        """
         try:
             headers = {"User-Agent": "agentic-auto-researcher/1.0"}
             resp = requests.get(url, timeout=8, headers=headers)
@@ -18,37 +27,26 @@ class SummarizerAgent:
             return ""
 
     def build_prompt(self, result: SearchResult, page_text: str) -> str:
-        # Keep prompt concise and ask for structured output
+        """
+        Create a structured prompt that forces the LLM to output valid JSON.
+        """
         return (
-            f"You are an expert research assistant. Given the following metadata and page text, "
-            f"produce a short JSON object with fields: summary (3 sentences max), key_takeaway (one sentence), "
-            f"important_facts (array of up to 3 strings). Ensure output is valid JSON.\n\n"
-            f"Title: {result.title}\nURL: {result.url}\nSnippet: {result.snippet}\n\nPageText:\n{page_text[:4000]}\n\n"
-            f"Output JSON:"
+            "You are an expert research assistant.\n"
+            "Analyze the webpage content and metadata and return a JSON object with fields:\n"
+            "- summary: A concise 2–3 sentence summary.\n"
+            "- key_takeaway: A single most important insight.\n"
+            "- important_facts: An array of up to 3 key points.\n\n"
+            "Ensure the output is STRICTLY valid JSON.\n\n"
+            f"TITLE: {result.title}\n"
+            f"URL: {result.url}\n"
+            f"SNIPPET: {result.snippet}\n\n"
+            f"PAGE CONTENT (first 4000 chars):\n{page_text[:4000]}\n\n"
+            "Respond ONLY with JSON:\n"
         )
 
     def summarize(self, result: SearchResult) -> SummarizedSource:
+        """
+        Run summarization for a single search result.
+        """
         page_text = self.fetch_page_text(str(result.url))
-        prompt = self.build_prompt(result, page_text)
-        resp = self.llm.generate(prompt, max_tokens=512, temperature=0.0)
-        # Attempt to extract JSON from response; if not possible, keep raw text as summary
-        summary_text = resp.strip()
-        import re, json
-        m = re.search(r"(\{.*\})", summary_text, flags=re.DOTALL)
-        if m:
-            try:
-                parsed = json.loads(m.group(1))
-                summary = parsed.get("summary") or parsed.get("summary_text") or json.dumps(parsed)
-            except Exception:
-                summary = summary_text
-        else:
-            summary = summary_text
-
-        citation = f"{result.title} — {result.url}"
-        return SummarizedSource(title=result.title, url=result.url, summary=summary, citation=citation)
-
-    def summarize_batch(self, results: List[SearchResult]):
-        out = []
-        for r in results:
-            out.append(self.summarize(r))
-        return out
+        pro
