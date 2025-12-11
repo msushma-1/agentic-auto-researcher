@@ -1,14 +1,18 @@
-import sys
 from app.orchestrator.research_orchestrator import ResearchOrchestrator
+import sys
 
-if __name__ == "__main__":
+def main():
     if len(sys.argv) < 2:
         print("Usage: python research.py \"your research question\"")
-        sys.exit(1)
+        return
 
-    query = sys.argv[1]
+    query = " ".join(sys.argv[1:])
+    
     orchestrator = ResearchOrchestrator()
-
     result = orchestrator.run(query)
-    print("\n=== FINAL RESEARCH REPORT ===\n")
-    print(result["final_report"])
+
+    print("\n=== FINAL AUTONOMOUS RESEARCH REPORT ===\n")
+    print(result["final_pretty_report"])
+
+if __name__ == "__main__":
+    main()
